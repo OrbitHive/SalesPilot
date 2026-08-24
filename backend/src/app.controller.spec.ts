@@ -1,6 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
+import { AppController } from './app.controller.js';
+import { AppService } from './app.service.js';
+
+// Mock the ESM-only nestjs-better-auth module for Jest compatibility
+jest.mock('@thallesp/nestjs-better-auth', () => ({
+  AllowAnonymous: () => () => {},
+  Session: () => () => {},
+  OptionalAuth: () => () => {},
+  AuthModule: { forRoot: () => ({ module: class {} }) },
+}));
 
 describe('AppController', () => {
   let appController: AppController;
