@@ -1,26 +1,62 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateTicketDto } from './dto/create-ticket.dto.js';
 import { UpdateTicketDto } from './dto/update-ticket.dto.js';
+import { PrismaService } from '../database/prisma.service.js';
 
 @Injectable()
 export class TicketsService {
-  create(createTicketDto: CreateTicketDto) {
-    return 'This action adds a new ticket';
+  constructor(private prisma: PrismaService) {}
+
+  async create(organizationId: string, createTicketDto: CreateTicketDto) {
+    return this.prisma.ticket.create({
+      data: {
+        ...createTicketDto,
+        organizationId,
+      },
+    });
   }
 
-  findAll() {
-    return `This action returns all tickets`;
+  async findAll(organizationId: string) {
+    return this.prisma.ticket.findMany({
+      where: { organizationId },
+      orderBy: { updatedAt: 'desc' },
+      include: {
+        customerCompany: true,
+        customerContact: true,
+      }
+    });
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} ticket`;
+  async findOne(id: string, organizationId: string) {
+    const ticket = await this.prisma.ticket.findUnique({
+      where: { id, organizationId },
+      include: {
+        customerCompany: true,
+        customerContact: true,
+      }
+    });
+    
+    if (!ticket) {
+      throw new NotFoundException(`Ticket with ID ${id} not found`);
+    }
+    
+    return ticket;
   }
 
-  update(id: number, updateTicketDto: UpdateTicketDto) {
-    return `This action updates a #${id} ticket`;
+  async update(id: string, organizationId: string, updateTicketDto: UpdateTicketDto) {
+    await this.findOne(id, organizationId);
+    
+    return this.prisma.ticket.update({
+      where: { id, organizationId },
+      data: updateTicketDto,
+    });
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} ticket`;
+  async remove(id: string, organizationId: string) {
+    await this.findOne(id, organizationId);
+    
+    return this.prisma.ticket.delete({
+      where: { id, organizationId },
+    });
   }
 }

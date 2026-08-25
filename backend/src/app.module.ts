@@ -13,6 +13,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AiOrchestrationModule } from './ai-orchestration/ai-orchestration.module.js';
 import { WorkflowEngineModule } from './workflow-engine/workflow-engine.module.js';
+import { LeadsModule } from './leads/leads.module.js';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { WorkflowEngineModule } from './workflow-engine/workflow-engine.module.j
     }),
     AiOrchestrationModule,
     WorkflowEngineModule,
+    LeadsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -3,6 +3,13 @@ import { prismaAdapter } from '@better-auth/prisma-adapter';
 import { organization } from 'better-auth/plugins';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client.js';
+import { Redis } from "ioredis";
+import { redisStorage } from "@better-auth/redis-storage";
+
+const redis = new Redis({
+  host: process.env.REDIS_HOST || 'localhost',
+  port: parseInt(process.env.REDIS_PORT || '6379', 10)
+});
 
 /**
  * Single Prisma instance dedicated to Better Auth.
@@ -70,6 +77,11 @@ export const auth = betterAuth({
     }),
   ],
 
+  secondaryStorage: redisStorage({
+		client: redis,
+		keyPrefix: "better-auth:", // optional, defaults to "better-auth:"
+	}),
+
   advanced: {
     database: {
       joins: true,
@@ -77,5 +89,6 @@ export const auth = betterAuth({
     disableCSRFCheck: process.env.DISABLE_CSRF_CHECK === 'true'
   },
 });
+
 
 export type Auth = typeof auth;

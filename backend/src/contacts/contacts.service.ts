@@ -1,26 +1,68 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateContactDto } from './dto/create-contact.dto.js';
 import { UpdateContactDto } from './dto/update-contact.dto.js';
+import { PrismaService } from '../database/prisma.service.js';
 
 @Injectable()
 export class ContactsService {
-  create(createContactDto: CreateContactDto) {
-    return 'This action adds a new contact';
+  constructor(private prisma: PrismaService) {}
+
+  async create(organizationId: string, createContactDto: CreateContactDto) {
+    const { attributes, ...rest } = createContactDto;
+    
+    return this.prisma.contact.create({
+      data: {
+        ...rest,
+        organizationId,
+        attributes: attributes ? (attributes as any) : undefined,
+      },
+    });
   }
 
-  findAll() {
-    return `This action returns all contacts`;
+  async findAll(organizationId: string) {
+    return this.prisma.contact.findMany({
+      where: { organizationId },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        company: true
+      }
+    });
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} contact`;
+  async findOne(id: string, organizationId: string) {
+    const contact = await this.prisma.contact.findUnique({
+      where: { id, organizationId },
+      include: {
+        company: true
+      }
+    });
+    
+    if (!contact) {
+      throw new NotFoundException(`Contact with ID ${id} not found`);
+    }
+    
+    return contact;
   }
 
-  update(id: number, updateContactDto: UpdateContactDto) {
-    return `This action updates a #${id} contact`;
+  async update(id: string, organizationId: string, updateContactDto: UpdateContactDto) {
+    const { attributes, ...rest } = updateContactDto as any;
+    
+    await this.findOne(id, organizationId);
+    
+    return this.prisma.contact.update({
+      where: { id, organizationId },
+      data: {
+        ...rest,
+        attributes: attributes ? (attributes as any) : undefined,
+      },
+    });
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} contact`;
+  async remove(id: string, organizationId: string) {
+    await this.findOne(id, organizationId);
+    
+    return this.prisma.contact.delete({
+      where: { id, organizationId },
+    });
   }
 }
