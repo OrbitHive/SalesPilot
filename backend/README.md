@@ -1,98 +1,138 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# SalesPilot Backend Architecture & Database Schema
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Welcome to the SalesPilot backend repository. This document serves as the primary reference for the developer team to understand the architecture, database design, and core relationships that power the CRM.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Table of Contents
+1. [Overview](#overview)
+2. [Database ER Diagram](#database-er-diagram)
+3. [Schema Breakdown](#schema-breakdown)
+   - [Authentication & Multi-Tenancy](#authentication--multi-tenancy)
+   - [CRM Core Entities](#crm-core-entities)
+   - [Sales & Pipelines](#sales--pipelines)
+   - [Support & Ticketing](#support--ticketing)
+   - [Automation & AI](#automation--ai)
+4. [Running the Project](#running-the-project)
 
-## Description
+---
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Overview
 
-## Project setup
+SalesPilot is built using **NestJS** and **Prisma ORM** with a **PostgreSQL** database. 
+For authentication and multi-tenancy, we utilize **Better Auth** seamlessly integrated with our Prisma schema, supporting email/password and OAuth (Google, GitHub).
 
-```bash
-$ pnpm install
+## Database ER Diagram
+
+The following Entity-Relationship (ER) diagram visualizes the core connections within the database. 
+
+```mermaid
+erDiagram
+    %% Auth & Multi-Tenancy
+    Organization ||--o{ User : "members (via Member)"
+    Organization ||--o{ Member : has
+    User ||--o{ Member : has
+    User ||--o{ Session : has
+    User ||--o{ Account : has
+    Organization ||--o{ Invitation : issues
+
+    %% CRM Core
+    Organization ||--o{ Company : owns
+    Organization ||--o{ Contact : owns
+    Company ||--o{ Contact : employs
+
+    %% Sales & Pipeline
+    Organization ||--o{ Pipeline : owns
+    Pipeline ||--o{ Lead : contains
+    Pipeline ||--o{ Deal : contains
+    Company ||--o{ Lead : generates
+    Contact ||--o{ Lead : associated_with
+    Company ||--o{ Deal : associated_with
+    Contact ||--o{ Deal : associated_with
+    Lead ||--o| Deal : converted_to
+    User ||--o{ Lead : assigned_to
+    User ||--o{ Deal : assigned_to
+
+    %% Activities & Communication
+    Organization ||--o{ Task : owns
+    Organization ||--o{ Note : owns
+    Organization ||--o{ Conversation : owns
+    User ||--o{ Task : assigned_to
+    Lead ||--o{ Task : has
+    Deal ||--o{ Task : has
+    Contact ||--o{ Conversation : engages_in
+    User ||--o{ Conversation : handled_by
+
+    %% Support & Ticketing
+    Organization ||--o{ Ticket : owns
+    Contact ||--o{ Ticket : opens
+    User ||--o{ Ticket : assigned_to
+    Organization ||--o{ SlaPolicy : owns
+    Ticket }o--o| SlaPolicy : governed_by
+
+    %% Automation & AI
+    Organization ||--o{ Workflow : owns
+    Workflow ||--o{ WorkflowRun : executes
+    Organization ||--o{ AiGeneration : owns
+    Organization ||--o{ OutboundMessage : owns
 ```
 
-## Compile and run the project
+---
 
+## Schema Breakdown
+
+### Authentication & Multi-Tenancy
+Powered by Better Auth, these models handle user identity and tenant separation.
+- **User / Account / Session:** Standard Better Auth tables. `Account` stores OAuth connections and local credentials (with the `issuer` field).
+- **Organization:** The core tenant model. Almost every CRM entity belongs to an `Organization` (`organizationId`).
+- **Member:** The associative entity linking a `User` to an `Organization` with specific roles (e.g., owner, admin, member).
+- **Invitation:** Manages invites sent to users to join an organization.
+
+### CRM Core Entities
+- **Company:** Represents a business entity you are selling to or supporting.
+- **Contact:** Represents a person. A contact can optionally belong to a `Company`.
+- **Note / Task / Tag:** Polymorphic-like entities that attach to Leads, Deals, Companies, or Contacts to track activities, categorizations, and reminders.
+
+### Sales & Pipelines
+- **Pipeline:** Represents a sales funnel or process.
+- **Lead:** A potential prospect. Lives within a `Pipeline`. Can be linked to a `Company` and/or `Contact`.
+- **Deal:** A qualified opportunity with a monetary `amount` (Decimal). Also lives within a `Pipeline`. A `Lead` can be converted into a `Deal`.
+
+### Support & Ticketing
+- **Ticket:** Customer support requests opened by a `Contact` and assigned to a `User`. Tracks SLA deadlines via `firstResponseDueAt` and `resolutionDueAt`.
+- **SlaPolicy:** Service Level Agreements defined by the organization with `firstResponseMinutes` and `resolutionMinutes` thresholds.
+- **KnowledgeBaseArticle:** Help center documentation managed by the organization.
+
+### Automation & AI
+- **Workflow & WorkflowRun:** For configuring and executing automated tasks (e.g., "If Lead status changes, send an email").
+- **OutboundMessage:** Tracks emails sent to contacts via the `WEB_CHAT` or `EMAIL_DRAFT` channels. Outgoing messages have a strict approval workflow (`status` enum: `PENDING_APPROVAL`, `APPROVED`, `SENDING`, `SENT`, `DRAFT_ONLY`) enforced by a database trigger — a message cannot reach `SENT` without an `approverMemberId`.
+- **AiGeneration:** Logs prompts and responses generated by AI features across the CRM (e.g., summarizing conversations, drafting emails).
+
+---
+
+## Running the Project
+
+### Environment Setup
+1. Copy `.env.example` to `.env` and `.env.dev`
+2. Configure `DATABASE_URL` (Neon PostgreSQL) and Better Auth secrets.
+3. Generate a secret: `openssl rand -base64 32`
+
+### Commands
 ```bash
-# development
-$ pnpm run start
+# Install dependencies
+$ pnpm install
 
-# watch mode
+# Apply database migrations (for local development)
+$ pnpm dlx prisma migrate dev
+
+# Generate Prisma Client (required after schema changes)
+$ pnpm dlx prisma generate
+
+# Run the development server
 $ pnpm run start:dev
 
-# production mode
-$ pnpm run start:prod
+# View the database in Prisma Studio
+$ pnpm dlx prisma studio
 ```
 
-## Run tests
-
-```bash
-# unit tests
-$ pnpm run test
-
-# e2e tests
-$ pnpm run test:e2e
-
-# test coverage
-$ pnpm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+### Important NestJS Conventions Used
+- **ConfigService:** We use `@nestjs/config` for environment variable injection in the Nest app (`main.ts`, `prisma.service.ts`).
+- **Better Auth Initialization:** Note that `src/auth/auth.config.ts` uses `process.env` directly. This is strictly required so that the Better Auth CLI (`npx auth generate`) can read the config outside of the NestJS execution context.

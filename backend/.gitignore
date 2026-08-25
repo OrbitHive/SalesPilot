@@ -37,10 +37,16 @@ lerna-debug.log*
 
 # dotenv environment variable files
 .env
+.env.dev
 .env.development.local
 .env.test.local
 .env.production.local
 .env.local
+
+# Prisma generated client
+src/generated/
+.env.dev
+.env.prod
 
 # temp directory
 .temp
