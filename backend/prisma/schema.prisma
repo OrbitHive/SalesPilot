@@ -302,27 +302,31 @@ model Organization {
   sessions    Session[]
 
   // Domain relations
-  companies         Company[]
-  contacts          Contact[]
-  pipelines         Pipeline[]
-  leads             Lead[]
-  deals             Deal[]
-  tasks             Task[]
-  notes             Note[]
-  tags              Tag[]
-  conversations     Conversation[]
-  tickets           Ticket[]
-  slaPolicies       SlaPolicy[]
-  knowledgeArticles KnowledgeBaseArticle[]
-  aiGenerations     AiGeneration[]
-  outboundMessages  OutboundMessage[]
-  workflows         Workflow[]
-  workflowRuns      WorkflowRun[]
-  outboxEvents      OutboxEvent[]
-  integrations      IntegrationConnection[]
-  notifications     Notification[]
-  auditEvents       AuditEvent[]
-  importJobs        ImportJob[]
+  companies             Company[]
+  contacts              Contact[]
+  pipelines             Pipeline[]
+  leads                 Lead[]
+  deals                 Deal[]
+  tasks                 Task[]
+  notes                 Note[]
+  tags                  Tag[]
+  conversations         Conversation[]
+  tickets               Ticket[]
+  slaPolicies           SlaPolicy[]
+  knowledgeArticles     KnowledgeBaseArticle[]
+  aiGenerations         AiGeneration[]
+  outboundMessages      OutboundMessage[]
+  workflows             Workflow[]
+  workflowRuns          WorkflowRun[]
+  outboxEvents          OutboxEvent[]
+  integrations          IntegrationConnection[]
+  notifications         Notification[]
+  auditEvents           AuditEvent[]
+  importJobs            ImportJob[]
+  leadScores            LeadScore[]
+  conversationMessages  ConversationMessage[]
+  conversationSummaries ConversationSummary[]
+  workflowVersions      WorkflowVersion[]
 
   @@map("organization")
 }
@@ -363,8 +367,8 @@ model Member {
   @@unique([userId, organizationId])
   @@unique([id, organizationId])
   @@index([organizationId])
-  @@map("member")
   @@index([userId])
+  @@map("member")
 }
 
 model Invitation {
@@ -568,9 +572,12 @@ model LeadScore {
   explanation String?
   factors     Json?
 
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
   // For manual scores
   actorMemberId String?
-  actorMember   Member? @relation("ManualScoreActor", fields: [actorMemberId], references: [id], onDelete: SetNull)
+  actorMember   Member? @relation("ManualScoreActor", fields: [actorMemberId, organizationId], references: [id, organizationId], onDelete: SetNull)
   manualReason  String?
 
   createdAt DateTime @default(now())
@@ -835,9 +842,12 @@ model ConversationMessage {
   direction          MessageDirection
   externalProviderId String?
 
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
   // Sender — either member or contact
   senderMemberId  String?
-  senderMember    Member?  @relation("MessageSenderMember", fields: [senderMemberId], references: [id], onDelete: SetNull)
+  senderMember    Member?  @relation("MessageSenderMember", fields: [senderMemberId, organizationId], references: [id, organizationId], onDelete: SetNull)
   senderContactId String?
   senderContact   Contact? @relation("MessageSenderContact", fields: [senderContactId], references: [id], onDelete: SetNull)
 
@@ -980,9 +990,8 @@ model KnowledgeChunk {
 
   tokenCount Int?
 
-  // Vector embedding — defined as Unsupported("vector") for Prisma 7
-  // Actual column + HNSW index created in custom SQL migration
-  embedding Unsupported("vector(1536)")?
+  // NOTE: Vector embeddings are stored in a separate vector store service,
+  // not managed by Prisma. See the AI Orchestration Service for details.
 
   createdAt DateTime @default(now())
 
@@ -1066,13 +1075,16 @@ model ConversationSummary {
   actions   Json?
   sentiment String?
 
-  // Vector embedding
-  embedding Unsupported("vector(1536)")?
+  // NOTE: Vector embeddings are stored in a separate vector store service,
+  // not managed by Prisma.
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   creatorMemberId  String?
-  creatorMember    Member?   @relation("SummaryCreator", fields: [creatorMemberId], references: [id], onDelete: SetNull)
+  creatorMember    Member?   @relation("SummaryCreator", fields: [creatorMemberId, organizationId], references: [id, organizationId], onDelete: SetNull)
   approverMemberId String?
-  approverMember   Member?   @relation("SummaryApprover", fields: [approverMemberId], references: [id], onDelete: SetNull)
+  approverMember   Member?   @relation("SummaryApprover", fields: [approverMemberId, organizationId], references: [id, organizationId], onDelete: SetNull)
   approvedAt       DateTime?
 
   createdAt DateTime @default(now())
@@ -1119,9 +1131,9 @@ model OutboundMessage {
   status OutboundMessageStatus @default(PENDING_APPROVAL)
 
   editorMemberId   String?
-  editorMember     Member?   @relation("OutboundEditor", fields: [editorMemberId], references: [id], onDelete: SetNull)
+  editorMember     Member?   @relation("OutboundEditor", fields: [editorMemberId, organizationId], references: [id, organizationId], onDelete: SetNull)
   approverMemberId String?
-  approverMember   Member?   @relation("OutboundApprover", fields: [approverMemberId], references: [id], onDelete: SetNull)
+  approverMember   Member?   @relation("OutboundApprover", fields: [approverMemberId, organizationId], references: [id, organizationId], onDelete: SetNull)
   approvedAt       DateTime?
 
   sentAt         DateTime?
@@ -1175,8 +1187,11 @@ model WorkflowVersion {
 
   hash String
 
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
   authorMemberId String?
-  authorMember   Member? @relation("VersionAuthor", fields: [authorMemberId], references: [id], onDelete: SetNull)
+  authorMember   Member? @relation("VersionAuthor", fields: [authorMemberId, organizationId], references: [id, organizationId], onDelete: SetNull)
 
   publishedAt DateTime @default(now())
   createdAt   DateTime @default(now())
@@ -1317,7 +1332,7 @@ model AuditEvent {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   actorMemberId String?
-  actorMember   Member? @relation("AuditActor", fields: [actorMemberId], references: [id], onDelete: SetNull)
+  actorMember   Member? @relation("AuditActor", fields: [actorMemberId, organizationId], references: [id, organizationId], onDelete: SetNull)
   systemActor   String?
 
   action        AuditAction

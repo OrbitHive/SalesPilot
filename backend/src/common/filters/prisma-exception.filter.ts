@@ -1,11 +1,12 @@
 import {
-  ExceptionFilter,
   Catch,
   ArgumentsHost,
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { BaseExceptionFilter } from '@nestjs/core';
 import type { Response } from 'express';
+import { Prisma } from '../../generated/prisma/index.js';
 
 interface PrismaError {
   code: string;
@@ -23,13 +24,19 @@ function isPrismaError(exception: unknown): exception is PrismaError {
  * Catches Prisma-specific exceptions and translates them into
  * clean HTTP responses. Prevents leaking database internals.
  */
-@Catch()
-export class PrismaExceptionFilter implements ExceptionFilter {
+@Catch(
+  Prisma.PrismaClientKnownRequestError,
+  Prisma.PrismaClientValidationError,
+  Prisma.PrismaClientInitializationError,
+  Prisma.PrismaClientRustPanicError,
+  Prisma.PrismaClientUnknownRequestError,
+)
+export class PrismaExceptionFilter extends BaseExceptionFilter {
   private readonly logger = new Logger(PrismaExceptionFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost): void {
     if (!isPrismaError(exception)) {
-      throw exception;
+      return super.catch(exception, host);
     }
 
     const ctx = host.switchToHttp();

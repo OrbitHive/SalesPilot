@@ -69,9 +69,9 @@ Creating a lead, ticket, or workflow event writes an `OutboxEvent` in the same d
 | --- | --- | --- |
 | `User` | Global identity | Better Auth core model; email unique. |
 | `Session` | Login session | Unique session token; includes `activeOrganizationId`. |
-| `Account` | Password or OAuth identity | Unique `(issuer, accountId)` as required by Better Auth. |
+| `Account` | Password or OAuth identity | Unique `(providerId, accountId)` as required by Better Auth. |
 | `Verification` | Expiring verification/reset records | Indexed expiry for cleanup. |
-| `Organization` | BusinessFlow workspace / tenant | Unique slug; deletion disabled in auth configuration. |
+| `Organization` | SalesPilot workspace / tenant | Unique slug; deletion disabled in auth configuration. |
 | `Member` | User membership and tenant-local role | Unique `(userId, organizationId)` and extra unique `(id, organizationId)` to support tenant-safe composite foreign keys. |
 | `Invitation` | Pending organization invite | Unique active invite policy enforced in migration; expired records retained for audit. |
 
@@ -207,7 +207,7 @@ After this document is approved, implementation will create:
 
 1. `prisma/schema.prisma` - Prisma 7 model, enum, relationship, and regular-index definition.
 2. `prisma.config.ts` - Prisma 7 datasource configuration, using `DATABASE_URL`.
-3. `src/auth/permissions.ts` and `src/auth/auth.ts` - Better Auth Prisma adapter, organization plugin, and tenant-local role definitions.
+3. `src/auth/permissions.ts` and `src/auth/auth.config.ts` - Better Auth Prisma adapter, organization plugin, and tenant-local role definitions.
 4. Custom SQL migrations - extensions, vector columns/indexes, RLS, constraints, approval trigger, and partial indexes.
 5. A small schema smoke test - verifies the Prisma schema, generated client, and migration SQL can be parsed; database integration tests are added when a PostgreSQL test connection is available.
 

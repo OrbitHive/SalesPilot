@@ -1,6 +1,3 @@
--- CreateExtension
-CREATE EXTENSION IF NOT EXISTS vector;
-
 -- CreateEnum
 CREATE TYPE "PipelineKind" AS ENUM ('LEAD', 'DEAL');
 
@@ -117,6 +114,7 @@ CREATE TABLE "account" (
     "refreshTokenExpiresAt" TIMESTAMP(3),
     "scope" TEXT,
     "password" TEXT,
+    "issuer" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -271,6 +269,7 @@ CREATE TABLE "lead_score" (
     "score" INTEGER NOT NULL,
     "explanation" TEXT,
     "factors" JSONB,
+    "organizationId" TEXT NOT NULL,
     "actorMemberId" TEXT,
     "manualReason" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -444,6 +443,7 @@ CREATE TABLE "conversation_message" (
     "conversationId" TEXT NOT NULL,
     "direction" "MessageDirection" NOT NULL,
     "externalProviderId" TEXT,
+    "organizationId" TEXT NOT NULL,
     "senderMemberId" TEXT,
     "senderContactId" TEXT,
     "bodyCiphertext" BYTEA,
@@ -536,7 +536,6 @@ CREATE TABLE "knowledge_chunk" (
     "textIv" BYTEA,
     "keyVersion" INTEGER,
     "tokenCount" INTEGER,
-    "embedding" vector(1536),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "knowledge_chunk_pkey" PRIMARY KEY ("id")
@@ -593,7 +592,7 @@ CREATE TABLE "conversation_summary" (
     "keyPoints" JSONB,
     "actions" JSONB,
     "sentiment" TEXT,
-    "embedding" vector(1536),
+    "organizationId" TEXT NOT NULL,
     "creatorMemberId" TEXT,
     "approverMemberId" TEXT,
     "approvedAt" TIMESTAMP(3),
@@ -660,6 +659,7 @@ CREATE TABLE "workflow_version" (
     "conditionDef" JSONB,
     "actionDef" JSONB NOT NULL,
     "hash" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
     "authorMemberId" TEXT,
     "publishedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -804,6 +804,9 @@ CREATE UNIQUE INDEX "organization_slug_key" ON "organization"("slug");
 
 -- CreateIndex
 CREATE INDEX "member_organizationId_idx" ON "member"("organizationId");
+
+-- CreateIndex
+CREATE INDEX "member_userId_idx" ON "member"("userId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "member_userId_organizationId_key" ON "member"("userId", "organizationId");
@@ -1010,6 +1013,9 @@ ALTER TABLE "member" ADD CONSTRAINT "member_userId_fkey" FOREIGN KEY ("userId") 
 ALTER TABLE "invitation" ADD CONSTRAINT "invitation_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "invitation" ADD CONSTRAINT "invitation_inviterId_fkey" FOREIGN KEY ("inviterId") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "company" ADD CONSTRAINT "company_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -1061,7 +1067,10 @@ ALTER TABLE "lead_score" ADD CONSTRAINT "lead_score_leadId_fkey" FOREIGN KEY ("l
 ALTER TABLE "lead_score" ADD CONSTRAINT "lead_score_aiGenerationId_fkey" FOREIGN KEY ("aiGenerationId") REFERENCES "ai_generation"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "lead_score" ADD CONSTRAINT "lead_score_actorMemberId_fkey" FOREIGN KEY ("actorMemberId") REFERENCES "member"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "lead_score" ADD CONSTRAINT "lead_score_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "lead_score" ADD CONSTRAINT "lead_score_actorMemberId_organizationId_fkey" FOREIGN KEY ("actorMemberId", "organizationId") REFERENCES "member"("id", "organizationId") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "deal" ADD CONSTRAINT "deal_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1169,7 +1178,10 @@ ALTER TABLE "conversation" ADD CONSTRAINT "conversation_leadId_fkey" FOREIGN KEY
 ALTER TABLE "conversation_message" ADD CONSTRAINT "conversation_message_conversationId_fkey" FOREIGN KEY ("conversationId") REFERENCES "conversation"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "conversation_message" ADD CONSTRAINT "conversation_message_senderMemberId_fkey" FOREIGN KEY ("senderMemberId") REFERENCES "member"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "conversation_message" ADD CONSTRAINT "conversation_message_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "conversation_message" ADD CONSTRAINT "conversation_message_senderMemberId_organizationId_fkey" FOREIGN KEY ("senderMemberId", "organizationId") REFERENCES "member"("id", "organizationId") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "conversation_message" ADD CONSTRAINT "conversation_message_senderContactId_fkey" FOREIGN KEY ("senderContactId") REFERENCES "contact"("id") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -1226,10 +1238,13 @@ ALTER TABLE "conversation_summary" ADD CONSTRAINT "conversation_summary_conversa
 ALTER TABLE "conversation_summary" ADD CONSTRAINT "conversation_summary_aiGenerationId_fkey" FOREIGN KEY ("aiGenerationId") REFERENCES "ai_generation"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "conversation_summary" ADD CONSTRAINT "conversation_summary_creatorMemberId_fkey" FOREIGN KEY ("creatorMemberId") REFERENCES "member"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "conversation_summary" ADD CONSTRAINT "conversation_summary_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "conversation_summary" ADD CONSTRAINT "conversation_summary_approverMemberId_fkey" FOREIGN KEY ("approverMemberId") REFERENCES "member"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "conversation_summary" ADD CONSTRAINT "conversation_summary_creatorMemberId_organizationId_fkey" FOREIGN KEY ("creatorMemberId", "organizationId") REFERENCES "member"("id", "organizationId") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "conversation_summary" ADD CONSTRAINT "conversation_summary_approverMemberId_organizationId_fkey" FOREIGN KEY ("approverMemberId", "organizationId") REFERENCES "member"("id", "organizationId") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "outbound_message" ADD CONSTRAINT "outbound_message_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1259,10 +1274,10 @@ ALTER TABLE "outbound_message" ADD CONSTRAINT "outbound_message_aiGenerationId_f
 ALTER TABLE "outbound_message" ADD CONSTRAINT "outbound_message_workflowRunId_fkey" FOREIGN KEY ("workflowRunId") REFERENCES "workflow_run"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "outbound_message" ADD CONSTRAINT "outbound_message_editorMemberId_fkey" FOREIGN KEY ("editorMemberId") REFERENCES "member"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "outbound_message" ADD CONSTRAINT "outbound_message_editorMemberId_organizationId_fkey" FOREIGN KEY ("editorMemberId", "organizationId") REFERENCES "member"("id", "organizationId") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "outbound_message" ADD CONSTRAINT "outbound_message_approverMemberId_fkey" FOREIGN KEY ("approverMemberId") REFERENCES "member"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "outbound_message" ADD CONSTRAINT "outbound_message_approverMemberId_organizationId_fkey" FOREIGN KEY ("approverMemberId", "organizationId") REFERENCES "member"("id", "organizationId") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "workflow" ADD CONSTRAINT "workflow_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1277,7 +1292,10 @@ ALTER TABLE "workflow" ADD CONSTRAINT "workflow_updaterMemberId_organizationId_f
 ALTER TABLE "workflow_version" ADD CONSTRAINT "workflow_version_workflowId_fkey" FOREIGN KEY ("workflowId") REFERENCES "workflow"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "workflow_version" ADD CONSTRAINT "workflow_version_authorMemberId_fkey" FOREIGN KEY ("authorMemberId") REFERENCES "member"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "workflow_version" ADD CONSTRAINT "workflow_version_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "workflow_version" ADD CONSTRAINT "workflow_version_authorMemberId_organizationId_fkey" FOREIGN KEY ("authorMemberId", "organizationId") REFERENCES "member"("id", "organizationId") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "workflow_run" ADD CONSTRAINT "workflow_run_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1307,4 +1325,4 @@ ALTER TABLE "notification" ADD CONSTRAINT "notification_recipientMemberId_organi
 ALTER TABLE "audit_event" ADD CONSTRAINT "audit_event_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "audit_event" ADD CONSTRAINT "audit_event_actorMemberId_fkey" FOREIGN KEY ("actorMemberId") REFERENCES "member"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "audit_event" ADD CONSTRAINT "audit_event_actorMemberId_organizationId_fkey" FOREIGN KEY ("actorMemberId", "organizationId") REFERENCES "member"("id", "organizationId") ON DELETE SET NULL ON UPDATE CASCADE;

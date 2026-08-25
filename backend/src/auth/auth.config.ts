@@ -74,7 +74,7 @@ export const auth = betterAuth({
     database: {
       joins: true,
     },
-    disableCSRFCheck: process.env.NODE_ENV !== 'production'
+    disableCSRFCheck: process.env.DISABLE_CSRF_CHECK === 'true'
   },
 });
 
